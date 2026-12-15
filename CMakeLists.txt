@@ -54,13 +54,13 @@ include(${CMAKE_SOURCE_DIR}/cmake/embed_resources.cmake)
 # and falls back to pkg-config. On Windows there is no pkg-config, so the config
 # package has to be found. The vcpkg toolchain normally injects the triplet
 # prefix into CMAKE_PREFIX_PATH; add it explicitly as well so the lookup does
-# not depend on how the toolchain was loaded.
+# not depend on how the toolchain was loaded. ZArchive is left to create the
+# zstd targets itself, because it promotes them to global scope.
 if (WIN32)
     if (DEFINED VCPKG_DIR AND DEFINED VCPKG_TARGET_TRIPLET AND
         EXISTS "${VCPKG_DIR}/installed/${VCPKG_TARGET_TRIPLET}")
         list(APPEND CMAKE_PREFIX_PATH "${VCPKG_DIR}/installed/${VCPKG_TARGET_TRIPLET}")
     endif()
-    find_package(zstd CONFIG REQUIRED)
 endif()
 
 add_subdirectory(${CMAKE_SOURCE_DIR}/external/ZArchive)
@@ -145,27 +145,33 @@ endif()
 if (WIN32)
 
     find_package(lz4 CONFIG REQUIRED)
-    find_package(zstd CONFIG REQUIRED)
     find_package(nlohmann_json CONFIG REQUIRED)
     find_package(CLI11 CONFIG REQUIRED)
     find_package(OpenSSL CONFIG REQUIRED)
     find_package(CURL REQUIRED)
-    find_package(wxWidgets CONFIG REQUIRED)
+
+    if (ENABLE_GUI)
+        find_package(wxWidgets CONFIG REQUIRED)
+    endif()
 
     target_link_libraries(${PROJECT_NAME} PRIVATE
         zarchive
 
-        wx::core 
-        wx::base
-
         lz4::lz4
-        zstd::libzstd
+        zstd::zstd
         CLI11::CLI11
         nlohmann_json::nlohmann_json
         OpenSSL::SSL 
         OpenSSL::Crypto
         CURL::libcurl
     )
+
+    if (ENABLE_GUI)
+        target_link_libraries(${PROJECT_NAME} PRIVATE
+            wx::core
+            wx::base
+        )
+    endif()
 
     if(MSVC)
         target_compile_options(zarchive PRIVATE /wd4244)
