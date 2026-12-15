@@ -6,7 +6,7 @@
 >
 > 本项目地址：[hein1225/XGDToolnext](https://github.com/hein1225/XGDToolnext)
 >
-> 本项目是 [XGDTool](https://github.com/hein1225/XGDTool) 的**修改版**，基线提交 `a372d7a`（`Update README.md`）。在上游基础上修复了大量缺陷，并新增中英双语界面、文件日志、联网降级等功能。
+> 本项目是 [XGDTool](https://github.com/wiredopposite/XGDTool) 的**修改版**，基线提交 `a372d7a`（`Update README.md`）。在上游基础上修复了大量缺陷，并新增中英双语界面、文件日志、联网降级等功能。
 >
 > 完整改动清单见下方第一节。
 
@@ -160,6 +160,6 @@ XGDToolnext <输出格式> <设置参数> <输入路径> <输出目录>
 
 ## 六、致谢与许可
 
-- 上游项目：[hein1225/XGDTool](https://github.com/hein1225/XGDTool)
+- 上游项目：[wiredopposite/XGDTool](https://github.com/wiredopposite/XGDTool)
 - 各第三方组件的版权与许可见 [ATTRIBUTION.md](ATTRIBUTION.md)
 - 本修改版作者：WiredOpposite

@@ -6,7 +6,7 @@ English | [简体中文](README.md)
 >
 > Repository: [hein1225/XGDToolnext](https://github.com/hein1225/XGDToolnext)
 >
-> This project is a **modified build** of [XGDTool](https://github.com/hein1225/XGDTool), based on commit `a372d7a` (`Update README.md`). Many defects of the upstream code have been fixed, and bilingual UI, file logging, graceful degradation of the online lookup and more have been added.
+> This project is a **modified build** of [XGDTool](https://github.com/wiredopposite/XGDTool), based on commit `a372d7a` (`Update README.md`). Many defects of the upstream code have been fixed, and bilingual UI, file logging, graceful degradation of the online lookup and more have been added.
 >
 > See section 1 below for the full change list.
 
@@ -155,6 +155,6 @@ These arguments can be stacked, though not all output formats will use them, in 
 
 ## 6. Credits and license
 
-- Upstream project: [hein1225/XGDTool](https://github.com/hein1225/XGDTool)
+- Upstream project: [wiredopposite/XGDTool](https://github.com/wiredopposite/XGDTool)
 - Third-party components and their licenses: see [ATTRIBUTION.md](ATTRIBUTION.md)
 - Author of this modified build: WiredOpposite

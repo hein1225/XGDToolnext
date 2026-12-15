@@ -10,7 +10,9 @@ permissions:
   contents: write
 
 env:
-  VCPKG_COMMIT: 2024.11.16
+  # 2024.11.16 pins msys2-runtime-3.5.4-2, which has been removed from the
+  # msys2 mirrors (404). 2025.06.13 uses 3.6.2 and installs cleanly.
+  VCPKG_COMMIT: 2025.06.13
   VCPKG_TARGET_TRIPLET: x64-windows-static
 
 jobs:
