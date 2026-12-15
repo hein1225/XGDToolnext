@@ -51,10 +51,15 @@ endif()
 include(${CMAKE_SOURCE_DIR}/cmake/embed_resources.cmake)
 
 # ZArchive has its own Findzstd.cmake which prefers the upstream zstdConfig.cmake
-# and falls back to pkg-config. On Windows there is no pkg-config, so resolve
-# zstd through vcpkg's config package first: the exported target then exists
-# before ZArchive is added.
+# and falls back to pkg-config. On Windows there is no pkg-config, so the config
+# package has to be found. The vcpkg toolchain normally injects the triplet
+# prefix into CMAKE_PREFIX_PATH; add it explicitly as well so the lookup does
+# not depend on how the toolchain was loaded.
 if (WIN32)
+    if (DEFINED VCPKG_DIR AND DEFINED VCPKG_TARGET_TRIPLET AND
+        EXISTS "${VCPKG_DIR}/installed/${VCPKG_TARGET_TRIPLET}")
+        list(APPEND CMAKE_PREFIX_PATH "${VCPKG_DIR}/installed/${VCPKG_TARGET_TRIPLET}")
+    endif()
     find_package(zstd CONFIG REQUIRED)
 endif()
 

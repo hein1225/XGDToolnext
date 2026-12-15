@@ -128,18 +128,6 @@ jobs:
             & $env:RUNNER_TEMP\vcpkg\vcpkg.exe install wxwidgets --triplet $env:VCPKG_TARGET_TRIPLET
           }
 
-      - name: Diagnose zstd config
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Get-ChildItem $env:RUNNER_TEMP\vcpkg\installed\x64-windows-static\share | Select-Object Name
-          Write-Host "--- share/zstd ---"
-          if (Test-Path $env:RUNNER_TEMP\vcpkg\installed\x64-windows-static\share\zstd) {
-            Get-ChildItem $env:RUNNER_TEMP\vcpkg\installed\x64-windows-static\share\zstd | Select-Object Name
-          } else { Write-Host "share/zstd MISSING" }
-          Set-Content -Path probe.cmake -Value "set(CMAKE_PREFIX_PATH `"$env:RUNNER_TEMP/vcpkg/installed/x64-windows-static`")`nfind_package(zstd CONFIG QUIET)`nmessage(STATUS `"zstd_DIR=`${zstd_DIR}`")"
-          cmake -P probe.cmake
-
       - name: Configure
         shell: pwsh
         run: >
