@@ -179,6 +179,8 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -201,7 +203,6 @@ jobs:
           TARGET="${{ github.ref_type == 'tag' && github.ref_name || github.sha }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
-            gh release edit "$TAG" --target "$TARGET" --notes-file /dev/null || true
           else
             gh release create "$TAG" release-assets/* \
               --target "$TARGET" \
