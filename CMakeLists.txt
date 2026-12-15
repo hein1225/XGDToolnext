@@ -50,6 +50,14 @@ endif()
 
 include(${CMAKE_SOURCE_DIR}/cmake/embed_resources.cmake)
 
+# ZArchive has its own Findzstd.cmake which prefers the upstream zstdConfig.cmake
+# and falls back to pkg-config. On Windows there is no pkg-config, so resolve
+# zstd through vcpkg's config package first: the exported target then exists
+# before ZArchive is added.
+if (WIN32)
+    find_package(zstd CONFIG REQUIRED)
+endif()
+
 add_subdirectory(${CMAKE_SOURCE_DIR}/external/ZArchive)
 
 set(SRC_DIR ${CMAKE_SOURCE_DIR}/src)
