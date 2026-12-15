@@ -1,0 +1,199 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VCPKG_COMMIT: 2024.11.16
+  VCPKG_TARGET_TRIPLET: x64-windows-static
+
+jobs:
+  # ---------------------------------------------------------------- Linux ---
+  build-linux:
+    name: linux-${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cli, gui]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Fetch submodules
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/Exzap/ZArchive.git external/ZArchive
+          git clone --depth 1 https://github.com/sivachandran/cmake-bin2h.git external/cmake-bin2h
+          rm -rf external/ZArchive/.git external/cmake-bin2h/.git
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake g++ pkg-config make \
+            liblz4-dev libzstd-dev libssl-dev libcurl4-openssl-dev \
+            libwxgtk3.2-dev
+
+      - name: Configure
+        shell: bash
+        run: >
+          cmake -S . -B build-${{ matrix.target }}
+          -DCMAKE_BUILD_TYPE=Release
+          -DENABLE_GUI=${{ matrix.target == 'gui' && 'ON' || 'OFF' }}
+
+      - name: Build
+        shell: bash
+        run: cmake --build build-${{ matrix.target }} -j$(nproc)
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          chmod +x build-${{ matrix.target }}/XGDToolnext
+          ./build-${{ matrix.target }}/XGDToolnext --version
+
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp build-${{ matrix.target }}/XGDToolnext dist/
+          cp README.md README_EN.md dist/
+          tar -C dist -czf XGDToolnext-linux-${{ matrix.target }}.tar.gz XGDToolnext README.md README_EN.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xgdtoolnext-linux-${{ matrix.target }}
+          path: XGDToolnext-linux-${{ matrix.target }}.tar.gz
+
+  # -------------------------------------------------------------- Windows ---
+  build-windows:
+    name: windows-${{ matrix.target }}
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cli, gui]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Fetch submodules
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/Exzap/ZArchive.git external/ZArchive
+          git clone --depth 1 https://github.com/sivachandran/cmake-bin2h.git external/cmake-bin2h
+          Remove-Item -Recurse -Force external/ZArchive/.git, external/cmake-bin2h/.git
+
+      - name: Set up vcpkg
+        shell: pwsh
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git $env:RUNNER_TEMP\vcpkg
+          git -C $env:RUNNER_TEMP\vcpkg checkout $env:VCPKG_COMMIT
+          & $env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg/installed
+          key: vcpkg-${{ matrix.target }}-${{ hashFiles('.github/workflows/build.yml') }}
+          restore-keys: vcpkg-${{ matrix.target }}-
+
+      - name: Install vcpkg dependencies
+        shell: pwsh
+        env:
+          VCPKG_INSTALLATION_ROOT: ${{ runner.temp }}/vcpkg
+          VCPKG_BINARY_SOURCES: clear;x-gha,readwrite
+        run: |
+          & $env:RUNNER_TEMP\vcpkg\vcpkg.exe install `
+            lz4 zstd nlohmann-json cli11 openssl curl `
+            --triplet $env:VCPKG_TARGET_TRIPLET
+          if ("${{ matrix.target }}" -eq "gui") {
+            & $env:RUNNER_TEMP\vcpkg\vcpkg.exe install wxwidgets --triplet $env:VCPKG_TARGET_TRIPLET
+          }
+
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build-${{ matrix.target }}
+          -G "Visual Studio 17 2022" -A x64
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_TOOLCHAIN_FILE=${{ runner.temp }}/vcpkg/scripts/buildsystems/vcpkg.cmake
+          -DVCPKG_TARGET_TRIPLET=$env:VCPKG_TARGET_TRIPLET
+          -DVCPKG_DIR=${{ runner.temp }}/vcpkg
+          -DVCPKG_BOOTSTRAP=OFF
+          -DENABLE_GUI=${{ matrix.target == 'gui' && 'ON' || 'OFF' }}
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build-${{ matrix.target }} --config Release
+
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $exe = "build-${{ matrix.target }}/Release/XGDToolnext.exe"
+          & $exe --version
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $exe = "build-${{ matrix.target }}/Release/XGDToolnext.exe"
+          $stage = "stage-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item $exe $stage
+          Copy-Item README.md, README_EN.md $stage
+          if ("${{ matrix.target }}" -eq "gui") {
+            Compress-Archive -Path "$stage/*" -DestinationPath "XGDToolnext-windows-gui.zip"
+          } else {
+            Compress-Archive -Path "$stage/*" -DestinationPath "XGDToolnext-windows-cli.zip"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xgdtoolnext-windows-${{ matrix.target }}
+          path: XGDToolnext-windows-${{ matrix.target }}.zip
+
+  # --------------------------------------------------------------- Release ---
+  release:
+    name: release
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect assets
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          find artifacts -type f \( -name '*.tar.gz' -o -name '*.zip' \) \
+            -exec cp {} release-assets/ \;
+          ls -l release-assets
+
+      - name: Create or update release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || 'latest' }}"
+          TARGET="${{ github.ref_type == 'tag' && github.ref_name || github.sha }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --target "$TARGET" --notes-file /dev/null || true
+          else
+            gh release create "$TAG" release-assets/* \
+              --target "$TARGET" \
+              --title "XGDToolnext $TAG" \
+              --generate-notes
+          fi
