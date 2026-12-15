@@ -41,7 +41,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             cmake g++ pkg-config make \
             liblz4-dev libzstd-dev libssl-dev libcurl4-openssl-dev \
-            libwxgtk3.2-dev
+            libwxgtk3.2-dev xvfb
 
       - name: Configure
         shell: bash
@@ -58,7 +58,11 @@ jobs:
         shell: bash
         run: |
           chmod +x build-${{ matrix.target }}/XGDToolnext
-          ./build-${{ matrix.target }}/XGDToolnext --version
+          if [ "${{ matrix.target }}" = "gui" ]; then
+            xvfb-run -a ./build-${{ matrix.target }}/XGDToolnext --version
+          else
+            ./build-${{ matrix.target }}/XGDToolnext --version
+          fi
 
       - name: Package
         shell: bash
@@ -103,7 +107,10 @@ jobs:
       - name: Cache vcpkg
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/vcpkg/installed
+          path: |
+            ${{ runner.temp }}/vcpkg/installed
+            ${{ runner.temp }}/vcpkg/vcpkg.exe
+            C:\Users\runneradmin\AppData\Local\vcpkg\archives
           key: vcpkg-${{ matrix.target }}-${{ hashFiles('.github/workflows/build.yml') }}
           restore-keys: vcpkg-${{ matrix.target }}-
 
@@ -111,7 +118,6 @@ jobs:
         shell: pwsh
         env:
           VCPKG_INSTALLATION_ROOT: ${{ runner.temp }}/vcpkg
-          VCPKG_BINARY_SOURCES: clear;x-gha,readwrite
         run: |
           & $env:RUNNER_TEMP\vcpkg\vcpkg.exe install `
             lz4 zstd nlohmann-json cli11 openssl curl `
